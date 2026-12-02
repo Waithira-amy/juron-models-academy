@@ -9,7 +9,7 @@ const CATEGORY_DATA = [
     name: "Machakos Environs",
     desc: "Kathiani, Masinga, Yatta, Kalama & Ndithini.",
     link: "/voting/environs",
-    startDate: "2026-10-28T09:08:00+03:00", 
+    startDate: "2026-10-28T09:08:00+03:00",
     endDate: "2026-11-30T23:59:59+03:00",
     Icon: Compass,
     theme: { bg: "bg-teal-50", border: "border-teal-100", text: "text-teal-500" }
@@ -19,8 +19,8 @@ const CATEGORY_DATA = [
     name: "Popularity",
     desc: "The most popular delegates across all regions.",
     link: "/voting/popularity",
-    startDate: "2026-11-24T00:00:00+03:00", 
-    endDate: "2026-11-30T23:59:59+03:00", 
+    startDate: "2026-11-24T00:00:00+03:00",
+    endDate: "2026-12-03T02:00:00+03:00",
     Icon: Star,
     theme: { bg: "bg-pink-50", border: "border-pink-100", text: "text-pink-500" }
   }
@@ -30,7 +30,7 @@ export default function Voting() {
   const [now, setNow] = useState<number | null>(null);
 
   useEffect(() => {
-    setNow(new Date().getTime()); 
+    setNow(new Date().getTime());
     const timer = setInterval(() => {
       setNow(new Date().getTime());
     }, 1000);
@@ -39,22 +39,22 @@ export default function Voting() {
 
   const getTimeLeft = (startDateString: string | null, endDateString: string) => {
     if (!now) return { days: 0, hours: 0, minutes: 0, seconds: 0, status: 'active' };
-    
+
     const start = startDateString ? new Date(startDateString).getTime() : 0;
     const end = new Date(endDateString).getTime();
-    
+
     let target, status;
 
     if (start > now) {
       target = start;
-      status = 'pending'; 
+      status = 'pending';
     } else if (end > now) {
       target = end;
-      status = 'active'; 
+      status = 'active';
     } else {
-      return { days: 0, hours: 0, minutes: 0, seconds: 0, status: 'closed' }; 
+      return { days: 0, hours: 0, minutes: 0, seconds: 0, status: 'closed' };
     }
-    
+
     const diff = target - now;
     return {
       days: Math.floor(diff / (1000 * 60 * 60 * 24)),
@@ -84,16 +84,16 @@ export default function Voting() {
         <div className="grid grid-cols-1 md:grid-cols-2 gap-6 max-w-4xl mx-auto">
           {CATEGORY_DATA.map((cat) => {
             const time = getTimeLeft(cat.startDate, cat.endDate);
-            
+
             return (
               <Link key={cat.id} href={cat.link} className="group bg-white rounded-3xl p-6 md:p-8 border border-slate-200 shadow-md hover:shadow-xl transition-all duration-300 hover:-translate-y-1 relative overflow-hidden flex flex-col">
                 <div className={`w-14 h-14 ${cat.theme.bg} rounded-2xl flex items-center justify-center mb-5 border ${cat.theme.border} group-hover:scale-110 transition-transform`}>
                   <cat.Icon className={`w-7 h-7 ${cat.theme.text}`} />
                 </div>
-                
+
                 <h3 className="text-2xl font-serif font-bold text-slate-900 mb-2">{cat.name}</h3>
                 <p className="text-sm text-slate-500 mb-6 flex-grow">{cat.desc}</p>
-                
+
                 <div className="mb-6 bg-slate-50 border border-slate-100 rounded-2xl p-4 w-full">
                   <div className={`flex items-center gap-1.5 mb-3 ${time.status === 'closed' ? 'text-rose-500' : time.status === 'pending' ? 'text-blue-500' : 'text-slate-700'}`}>
                     <Clock className={`w-4 h-4 ${time.status !== 'closed' && "animate-pulse"} ${time.status === 'pending' ? 'text-blue-500' : 'text-amber-500'}`} />
@@ -101,7 +101,7 @@ export default function Voting() {
                       {time.status === 'closed' ? "Voting Closed" : time.status === 'pending' ? "Voting Starts In" : "Voting Closes In"}
                     </span>
                   </div>
-                  
+
                   {time.status !== 'closed' ? (
                     <div className="flex justify-between items-center text-center px-1">
                       <div className="flex flex-col"><span className="text-xl md:text-2xl font-black font-mono text-slate-900">{time.days.toString().padStart(2, '0')}</span><span className="text-[8px] uppercase font-bold text-slate-400 tracking-wider">Days</span></div>

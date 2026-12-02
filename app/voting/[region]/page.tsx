@@ -208,7 +208,7 @@ const REGION_DATA: Record<
   },
   environs: {
     title: "Mr & Miss Machakos - Environs",
-    subtitle: "Representing Top Candidates (100+ Votes) & Environs Regions",
+    subtitle: "Representing Top Candidates (100–299 Votes) & Environs Regions",
     theme: {
       avatarBg: "bg-teal-100 border-teal-200",
       avatarText: "text-teal-500",
@@ -243,7 +243,7 @@ const REGION_DATA: Record<
   },
   popularity: {
     title: "Mr & Miss Popularity",
-    subtitle: "The most popular delegates across eligible regions",
+    subtitle: "The most popular delegates across eligible regions (300+ Votes)",
     theme: {
       avatarBg: "bg-pink-100 border-pink-200",
       avatarText: "text-pink-500",
@@ -385,8 +385,8 @@ export default function RegionVotingPage() {
 
           if (currentRegion === "popularity") {
             displayList = updatedGlobalList
-              .filter((nom) => nom.votes >= 500)
-              .map((nom) => ({ ...nom, votes: nom.votes - 500 }));
+              .filter((nom) => nom.votes >= 300)
+              .map((nom) => ({ ...nom, votes: nom.votes - 300 }));
           } else if (currentRegion === "environs") {
             displayList = updatedGlobalList.filter((nom) => {
               const isOriginalEnvirons = nom.originalCategory === "environs";
@@ -394,9 +394,9 @@ export default function RegionVotingPage() {
                 nom.code === "KAN04" || nom.code === "KAN07";
 
               if (isOriginalEnvirons || isSpecialPass) {
-                return nom.votes < 500;
+                return nom.votes < 300;
               } else {
-                return nom.votes >= 100 && nom.votes < 500;
+                return nom.votes >= 100 && nom.votes < 300;
               }
             });
           } else {
@@ -710,14 +710,14 @@ export default function RegionVotingPage() {
             <Crown className="w-12 h-12 text-slate-300 mx-auto mb-4" />
             <h3 className="text-lg font-bold text-slate-900 mb-1">
               {currentRegion === "popularity"
-                ? "No One Has Reached 500 Votes Yet"
+                ? "No One Has Reached 300 Votes Yet"
                 : currentRegion === "environs"
                   ? "No Nominees Found"
                   : "All nominees have advanced!"}
             </h3>
             {currentRegion === "popularity" && (
               <p className="text-sm text-slate-500 font-medium">
-                Keep voting in other categories to unlock nominees here!
+                Keep voting in Environs to unlock nominees here!
               </p>
             )}
           </div>
