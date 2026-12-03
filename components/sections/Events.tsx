@@ -33,9 +33,11 @@ function EventTicketsContent() {
   const [recipientName, setRecipientName] = useState("");
   const [inviteCode, setInviteCode] = useState("");
   const [isProcessing, setIsProcessing] = useState(false);
+  const [awaitingPin, setAwaitingPin] = useState(false);
   const [currentTicketCode, setCurrentTicketCode] = useState<string | null>(
     null
   );
+  const [trackingCode, setTrackingCode] = useState<string | null>(null);
   const [ticketStatus, setTicketStatus] = useState<"PENDING" | "PAID">(
     "PENDING"
   );
@@ -49,6 +51,8 @@ function EventTicketsContent() {
     const uniqueId = `${prefix}-${Math.floor(1000 + Math.random() * 9000)}`;
     setSelectedTicket({ id: uniqueId, name, price });
     setCurrentTicketCode(uniqueId);
+    setTrackingCode(null);
+    setAwaitingPin(false);
     setPhoneNumber("");
     setRecipientName("");
     setInviteCode("");
@@ -59,6 +63,8 @@ function EventTicketsContent() {
   const closeModal = () => {
     setSelectedTicket(null);
     setCurrentTicketCode(null);
+    setTrackingCode(null);
+    setAwaitingPin(false);
   };
 
   useEffect(() => {
@@ -66,17 +72,19 @@ function EventTicketsContent() {
     if (
       selectedTicket &&
       ticketStatus === "PENDING" &&
-      currentTicketCode &&
-      !currentTicketCode.startsWith("TKT-OMN")
+      trackingCode &&
+      !isOmniTicket
     ) {
       interval = setInterval(async () => {
         try {
-          const res = await fetch(`/api/tickets?code=${currentTicketCode}`, {
-            cache: "no-store",
-          });
+          const res = await fetch(
+            `/api/tickets?code=${encodeURIComponent(trackingCode)}`,
+            { cache: "no-store" }
+          );
           const data = await res.json();
           if (data.success && data.ticket?.status === "PAID") {
             setTicketStatus("PAID");
+            setAwaitingPin(false);
             clearInterval(interval);
           }
         } catch {
@@ -85,7 +93,7 @@ function EventTicketsContent() {
       }, 3000);
     }
     return () => clearInterval(interval);
-  }, [selectedTicket, ticketStatus, currentTicketCode]);
+  }, [selectedTicket, ticketStatus, trackingCode, isOmniTicket]);
 
   const handlePurchaseSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -116,6 +124,7 @@ function EventTicketsContent() {
 
         const resData = await response.json();
         if (resData.success) {
+          setTrackingCode(currentTicketCode);
           setTicketStatus("PAID");
         } else {
           alert(resData.error || "Failed to generate Omni ticket.");
@@ -148,7 +157,10 @@ function EventTicketsContent() {
       });
 
       const resData = await response.json();
-      if (!resData.success) {
+      if (resData.success && resData.checkoutRequestId) {
+        setTrackingCode(resData.checkoutRequestId);
+        setAwaitingPin(true);
+      } else {
         alert(
           "Payment initialization failed: " +
             (resData.error || "Unknown error")
@@ -177,6 +189,8 @@ function EventTicketsContent() {
       alert("Failed to download ticket. Please take a screenshot instead.");
     }
   };
+
+  const qrData = trackingCode || currentTicketCode || "";
 
   return (
     <main className="relative min-h-screen flex flex-col bg-slate-50 text-slate-900 overflow-x-hidden">
@@ -386,7 +400,7 @@ function EventTicketsContent() {
 
                         <div className="bg-white p-2 rounded-xl">
                           <img
-                            src={`https://api.qrserver.com/v1/create-qr-code/?size=150x150&data=${currentTicketCode}`}
+                            src={`https://api.qrserver.com/v1/create-qr-code/?size=150x150&data=${encodeURIComponent(qrData)}`}
                             alt="Ticket QR"
                             crossOrigin="anonymous"
                             className="w-24 h-24"
@@ -409,6 +423,30 @@ function EventTicketsContent() {
                       className="w-full py-3 bg-emerald-500 hover:bg-emerald-400 text-white rounded-xl text-xs font-black uppercase tracking-widest flex items-center justify-center gap-2 transition-all"
                     >
                       <Download className="w-4 h-4" /> Save Ticket
+                    </button>
+                  </div>
+                ) : awaitingPin ? (
+                  <div className="py-6 px-2 flex flex-col items-center text-center space-y-3">
+                    <div className="w-12 h-12 rounded-full bg-emerald-100 flex items-center justify-center">
+                      <Loader2 className="w-6 h-6 text-emerald-600 animate-spin" />
+                    </div>
+                    <h3 className="text-lg font-serif font-bold text-slate-900">
+                      Check Your Phone
+                    </h3>
+                    <p className="text-xs text-slate-600 leading-relaxed">
+                      An M-Pesa prompt was sent to{" "}
+                      <span className="font-bold text-slate-900">
+                        {phoneNumber}
+                      </span>
+                      . Enter your PIN—your ticket will generate automatically
+                      once confirmed.
+                    </p>
+                    <button
+                      type="button"
+                      onClick={() => setAwaitingPin(false)}
+                      className="text-[11px] font-bold uppercase tracking-wider text-slate-400 hover:text-slate-700 underline pt-2"
+                    >
+                      Change Phone Number
                     </button>
                   </div>
                 ) : (
