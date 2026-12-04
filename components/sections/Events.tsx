@@ -13,11 +13,22 @@ import {
   Heart,
   KeyRound,
   User,
+  Search,
 } from "lucide-react";
 import Navbar from "@/components/common/Navbar";
 import Footer from "@/components/common/Footer";
 import * as htmlToImage from "html-to-image";
 import download from "downloadjs";
+
+interface RetrievedTicket {
+  checkoutRequestId: string;
+  displayCode: string;
+  ticketType: string;
+  amount: number;
+  quantity: number;
+  phoneNumber: string;
+  status: string;
+}
 
 function EventTicketsContent() {
   const searchParams = useSearchParams();
@@ -42,7 +53,18 @@ function EventTicketsContent() {
     "PENDING"
   );
 
+  // State for retrieving previously purchased tickets
+  const [lookupPhone, setLookupPhone] = useState("");
+  const [isRetrieving, setIsRetrieving] = useState(false);
+  const [retrieveError, setRetrieveError] = useState<string | null>(null);
+  const [retrievedTickets, setRetrievedTickets] = useState<RetrievedTicket[]>(
+    []
+  );
+  const [selectedRetrievedIndex, setSelectedRetrievedIndex] = useState(0);
+
   const ticketRef = useRef<HTMLDivElement>(null);
+  const retrievedTicketRef = useRef<HTMLDivElement>(null);
+  const retrieveSectionRef = useRef<HTMLDivElement>(null);
 
   const isOmniTicket = selectedTicket?.id.startsWith("TKT-OMN") ?? false;
   const isSupportTicket = selectedTicket?.price === 0 && !isOmniTicket;
@@ -65,6 +87,13 @@ function EventTicketsContent() {
     setCurrentTicketCode(null);
     setTrackingCode(null);
     setAwaitingPin(false);
+  };
+
+  const scrollToRetrieveSection = () => {
+    closeModal();
+    setTimeout(() => {
+      retrieveSectionRef.current?.scrollIntoView({ behavior: "smooth" });
+    }, 100);
   };
 
   useEffect(() => {
@@ -173,6 +202,37 @@ function EventTicketsContent() {
     }
   };
 
+  const handleRetrieveTicket = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!lookupPhone.trim()) return;
+
+    setIsRetrieving(true);
+    setRetrieveError(null);
+    setRetrievedTickets([]);
+    setSelectedRetrievedIndex(0);
+
+    try {
+      const res = await fetch("/api/tickets/retrieve", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ phone: lookupPhone.trim() }),
+      });
+
+      const data = await res.json();
+      if (data.success && Array.isArray(data.tickets)) {
+        setRetrievedTickets(data.tickets);
+      } else {
+        setRetrieveError(
+          data.error || "No confirmed ticket found for that phone number."
+        );
+      }
+    } catch {
+      setRetrieveError("Network error while searching for your ticket.");
+    } finally {
+      setIsRetrieving(false);
+    }
+  };
+
   const downloadTicket = async () => {
     if (!ticketRef.current || !currentTicketCode) return;
     try {
@@ -190,7 +250,26 @@ function EventTicketsContent() {
     }
   };
 
+  const downloadRetrievedTicket = async () => {
+    const activeTicket = retrievedTickets[selectedRetrievedIndex];
+    if (!retrievedTicketRef.current || !activeTicket) return;
+
+    try {
+      const dataUrl = await htmlToImage.toJpeg(retrievedTicketRef.current, {
+        quality: 1.0,
+      });
+      download(dataUrl, `JMA-${activeTicket.displayCode}.jpg`);
+    } catch {
+      alert("Failed to download ticket. Please take a screenshot instead.");
+    }
+  };
+
   const qrData = trackingCode || currentTicketCode || "";
+  const activeRetrieved = retrievedTickets[selectedRetrievedIndex] || null;
+  const activeRetrievedLower =
+    activeRetrieved?.ticketType.toLowerCase() || "";
+  const retrievedIsOmni = activeRetrievedLower.includes("omni");
+  const retrievedIsSupport = activeRetrievedLower.includes("support");
 
   return (
     <main className="relative min-h-screen flex flex-col bg-slate-50 text-slate-900 overflow-x-hidden">
@@ -217,7 +296,7 @@ function EventTicketsContent() {
             </div>
           </div>
 
-          <div className="max-w-6xl mx-auto mb-24">
+          <div className="max-w-6xl mx-auto mb-14">
             <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-6">
               {/* Crown Ticket */}
               <div className="bg-white rounded-3xl p-8 border border-slate-200 shadow-lg relative flex flex-col">
@@ -316,6 +395,181 @@ function EventTicketsContent() {
                 </button>
               </div>
             </div>
+          </div>
+
+          {/* ADDITIONAL TEMPLATE: RETRIEVE & GENERATE ALREADY PURCHASED TICKETS */}
+          <div
+            ref={retrieveSectionRef}
+            className="max-w-3xl mx-auto mb-24 bg-white/95 backdrop-blur-md rounded-3xl p-6 sm:p-10 border border-slate-200 shadow-xl relative overflow-hidden"
+          >
+            <div className="absolute top-0 left-0 w-full h-1 bg-gradient-to-r from-slate-900 via-amber-500 to-slate-900" />
+
+            <div className="mb-6">
+              <span className="inline-block text-[10px] font-black uppercase tracking-widest text-amber-600 mb-1">
+                Already Bought a Ticket?
+              </span>
+              <h2 className="font-serif text-2xl sm:text-3xl font-bold text-slate-900">
+                Generate & Download Your Paid Ticket
+              </h2>
+              <p className="text-xs sm:text-sm text-slate-500 mt-1">
+                If you already completed an M-Pesa ticket purchase earlier,
+                enter the M-Pesa phone number you paid with to generate and save
+                your JMA '26 entry pass.
+              </p>
+            </div>
+
+            <form
+              onSubmit={handleRetrieveTicket}
+              className="flex flex-col sm:flex-row gap-3"
+            >
+              <div className="relative flex-grow">
+                <Smartphone className="absolute left-4 top-1/2 -translate-y-1/2 w-4 h-4 text-slate-400" />
+                <input
+                  type="tel"
+                  value={lookupPhone}
+                  onChange={(e) => setLookupPhone(e.target.value)}
+                  placeholder="Enter M-Pesa number (e.g. 0712345678)"
+                  className="w-full bg-slate-50 border border-slate-200 focus:bg-white focus:border-amber-400 focus:ring-2 focus:ring-amber-100 rounded-xl py-3.5 pl-11 pr-4 text-sm text-slate-900 placeholder-slate-400 focus:outline-none transition-all"
+                  required
+                />
+              </div>
+
+              <button
+                type="submit"
+                disabled={isRetrieving}
+                className="py-3.5 px-6 bg-slate-900 hover:bg-amber-500 hover:text-slate-950 text-white rounded-xl text-xs font-black uppercase tracking-widest flex items-center justify-center gap-2 shadow-md transition-all disabled:opacity-50 whitespace-nowrap"
+              >
+                {isRetrieving ? (
+                  <>
+                    <Loader2 className="w-4 h-4 animate-spin" /> Searching...
+                  </>
+                ) : (
+                  <>
+                    <Search className="w-4 h-4" /> Find My Ticket
+                  </>
+                )}
+              </button>
+            </form>
+
+            {retrieveError && (
+              <div className="mt-4 p-4 rounded-2xl bg-rose-50 border border-rose-200 text-rose-700 text-xs font-medium">
+                {retrieveError}
+              </div>
+            )}
+
+            {retrievedTickets.length > 0 && activeRetrieved && (
+              <div className="mt-8 pt-8 border-t border-slate-100 flex flex-col items-center">
+                {retrievedTickets.length > 1 && (
+                  <div className="w-full max-w-sm mb-5">
+                    <span className="block text-[10px] font-bold uppercase tracking-widest text-slate-400 text-center mb-2">
+                      {retrievedTickets.length} Confirmed Tickets Found —
+                      Select One:
+                    </span>
+                    <div className="flex flex-wrap justify-center gap-2">
+                      {retrievedTickets.map((tkt, idx) => (
+                        <button
+                          key={tkt.checkoutRequestId}
+                          type="button"
+                          onClick={() => setSelectedRetrievedIndex(idx)}
+                          className={`px-3 py-1.5 rounded-lg text-xs font-bold border transition-all ${
+                            selectedRetrievedIndex === idx
+                              ? "bg-slate-900 text-amber-400 border-slate-900 shadow-sm"
+                              : "bg-slate-50 text-slate-600 border-slate-200 hover:border-slate-300"
+                          }`}
+                        >
+                          #{idx + 1} {tkt.ticketType} (KES {tkt.amount})
+                        </button>
+                      ))}
+                    </div>
+                  </div>
+                )}
+
+                <div className="w-full max-w-sm flex flex-col items-center text-center">
+                  <div className="flex items-center gap-1.5 text-emerald-600 mb-3">
+                    <CheckCircle2 className="w-4 h-4" />
+                    <span className="text-[11px] font-black uppercase tracking-widest">
+                      Payment Verified • KES {activeRetrieved.amount}
+                    </span>
+                  </div>
+
+                  {/* Downloadable Retrieved Ticket Card */}
+                  <div
+                    ref={retrievedTicketRef}
+                    className="w-full bg-slate-950 rounded-2xl overflow-hidden relative shadow-xl mb-4 border border-slate-800"
+                  >
+                    <div
+                      className={`px-4 py-2.5 flex items-center justify-between ${
+                        retrievedIsOmni
+                          ? "bg-gradient-to-r from-emerald-400 to-teal-500"
+                          : retrievedIsSupport
+                            ? "bg-gradient-to-r from-rose-500 to-rose-600"
+                            : "bg-gradient-to-r from-amber-500 to-amber-600"
+                      }`}
+                    >
+                      <span className="font-black text-slate-950 uppercase tracking-widest text-xs">
+                        JMA '26
+                      </span>
+                      {retrievedIsSupport ? (
+                        <Heart className="w-4 h-4 text-slate-900" />
+                      ) : (
+                        <Crown className="w-4 h-4 text-slate-900" />
+                      )}
+                    </div>
+
+                    <div className="p-5 bg-slate-900 flex flex-col items-center border-b-2 border-dashed border-slate-700">
+                      <span
+                        className={`text-[9px] font-bold uppercase tracking-widest mb-0.5 ${
+                          retrievedIsOmni
+                            ? "text-emerald-400"
+                            : retrievedIsSupport
+                              ? "text-rose-400"
+                              : "text-amber-400"
+                        }`}
+                      >
+                        {retrievedIsOmni
+                          ? "Complimentary Partner Pass"
+                          : retrievedIsSupport
+                            ? "Official Supporter Pass"
+                            : "Official Entry Pass"}
+                      </span>
+                      <h3 className="text-xl font-serif font-black text-white mb-1">
+                        {activeRetrieved.ticketType}
+                      </h3>
+                      <p className="text-[10px] font-semibold uppercase tracking-widest text-slate-400 mb-3">
+                        Qty: {activeRetrieved.quantity} • Paid KES{" "}
+                        {activeRetrieved.amount}
+                      </p>
+
+                      <div className="bg-white p-2 rounded-xl">
+                        <img
+                          src={`https://api.qrserver.com/v1/create-qr-code/?size=150x150&data=${encodeURIComponent(activeRetrieved.checkoutRequestId)}`}
+                          alt="Ticket QR"
+                          crossOrigin="anonymous"
+                          className="w-24 h-24"
+                        />
+                      </div>
+                    </div>
+
+                    <div className="bg-slate-950 py-2.5 px-4 flex flex-col items-center justify-center">
+                      <span className="text-[8px] text-slate-500 uppercase tracking-widest mb-0.5">
+                        Ticket ID
+                      </span>
+                      <span className="font-mono text-base font-black tracking-widest text-slate-200">
+                        {activeRetrieved.displayCode}
+                      </span>
+                    </div>
+                  </div>
+
+                  <button
+                    type="button"
+                    onClick={downloadRetrievedTicket}
+                    className="w-full py-3.5 bg-emerald-500 hover:bg-emerald-400 text-white rounded-xl text-xs font-black uppercase tracking-widest flex items-center justify-center gap-2 shadow-md transition-all"
+                  >
+                    <Download className="w-4 h-4" /> Save Ticket
+                  </button>
+                </div>
+              </div>
+            )}
           </div>
         </div>
 
@@ -588,6 +842,18 @@ function EventTicketsContent() {
                         }`
                       )}
                     </button>
+
+                    {!isOmniTicket && (
+                      <div className="text-center pt-1">
+                        <button
+                          type="button"
+                          onClick={scrollToRetrieveSection}
+                          className="text-[11px] font-bold text-slate-400 hover:text-amber-600 underline underline-offset-4 transition-colors"
+                        >
+                          Already paid? Retrieve your ticket here
+                        </button>
+                      </div>
+                    )}
                   </form>
                 )}
               </div>
